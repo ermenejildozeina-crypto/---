@@ -1,5 +1,6 @@
 import { MessageSquare, RotateCcw, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { getBotReply } from '../data/chatBot';
 import type { Language, TranslationDictionary } from '../data/i18n';
 
 interface ChatMessage {
@@ -69,29 +70,19 @@ export function ChatWidget({
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language,
-          currency,
-          messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
-        }),
-      });
-
-      const data = (await response.json()) as { reply?: string; error?: string; errorCode?: string };
-
-      if (!response.ok || !data.reply) {
-        if (data.errorCode === 'MISSING_API_KEY') {
-          throw new Error(t.errorMissingKey);
-        }
-        throw new Error(t.errorGeneric);
-      }
+      // Answers come from the local rule-based concierge; the short pause keeps the
+      // "typing" indicator from flashing.
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      const reply = getBotReply(
+        nextHistory.map((m) => ({ role: m.role, text: m.text })),
+        language,
+        currency
+      );
 
       const assistantMsg: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
-        text: data.reply,
+        text: reply,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {

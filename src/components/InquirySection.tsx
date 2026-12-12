@@ -10,6 +10,21 @@ interface InquirySectionProps {
   t: TranslationDictionary;
 }
 
+const SUBMIT_TEXT: Record<Language, { sending: string; error: string }> = {
+  ru: {
+    sending: 'Отправляем...',
+    error: 'Не удалось отправить заявку. Попробуйте ещё раз или позвоните +996 (555) 840-210.',
+  },
+  en: {
+    sending: 'Sending...',
+    error: 'Could not send your request. Please try again or call +996 (555) 840-210.',
+  },
+  ky: {
+    sending: 'Жөнөтүлүүдө...',
+    error: 'Арызды жөнөтүү мүмкүн болбоду. Кайра аракет кылыңыз же +996 (555) 840-210 номерине чалыңыз.',
+  },
+};
+
 interface FormErrors {
   name?: string;
   phone?: string;
@@ -25,6 +40,8 @@ export function InquirySection({ preselectedHorseId, language, t }: InquirySecti
   const [comment, setComment] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (preselectedHorseId) {
@@ -58,8 +75,9 @@ export function InquirySection({ preselectedHorseId, language, t }: InquirySecti
     return nextErrors;
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -67,8 +85,23 @@ export function InquirySection({ preselectedHorseId, language, t }: InquirySecti
     }
 
     setErrors({});
-    const bookingCode = `AT-2026-${Math.floor(100 + Math.random() * 899)}`;
-    setSubmittedRef(bookingCode);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      // Saved to the Supabase "inquiries" table by the server, which issues the booking code.
+      const res = await fetch('/api/inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone, email, interest: interestKey, visitFormat, comment, language }),
+      });
+      const data = (await res.json().catch(() => null)) as { bookingCode?: string } | null;
+      if (!res.ok || !data?.bookingCode) throw new Error('submit failed');
+      setSubmittedRef(data.bookingCode);
+    } catch {
+      setSubmitError(SUBMIT_TEXT[language].error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -288,13 +321,20 @@ export function InquirySection({ preselectedHorseId, language, t }: InquirySecti
                     />
                   </div>
 
+                  {submitError && (
+                    <p role="alert" className="text-xs text-[#E5A598]">
+                      {submitError}
+                    </p>
+                  )}
+
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
                     <p className="text-xs text-[#9B9489]">{t.contact.privacyNote}</p>
                     <button
                       type="submit"
-                      className="px-6 py-3 text-sm font-medium text-[#181715] bg-[#F7F6F3] hover:bg-[#E5E2DC] transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C4A67A]"
+                      disabled={isSubmitting}
+                      className="px-6 py-3 text-sm font-medium text-[#181715] bg-[#F7F6F3] hover:bg-[#E5E2DC] transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C4A67A]"
                     >
-                      {t.contact.submitCta}
+                      {isSubmitting ? SUBMIT_TEXT[language].sending : t.contact.submitCta}
                     </button>
                   </div>
                 </form>

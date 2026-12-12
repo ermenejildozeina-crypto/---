@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChatWidget } from './components/ChatWidget';
 import { InquirySection } from './components/InquirySection';
 import { Navbar } from './components/Navbar';
+import { PaymentResultBanner } from './components/PaymentResultBanner';
 import { PedigreeModal } from './components/PedigreeModal';
 import { ResilientImage } from './components/ResilientImage';
 import {
@@ -16,7 +17,11 @@ import {
 import { LANGUAGE_OPTIONS, TRANSLATIONS, type Language } from './data/i18n';
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>('ru');
+  const [language, setLanguage] = useState<Language>(() => {
+    // Stripe Checkout returns with ?lang=… so the visitor keeps their language.
+    const fromUrl = new URLSearchParams(window.location.search).get('lang');
+    return fromUrl === 'en' || fromUrl === 'ky' ? fromUrl : 'ru';
+  });
   const [breedFilter, setBreedFilter] = useState<BreedFilter>('all');
   const [disciplineFilter, setDisciplineFilter] = useState<DisciplineFilter>('all');
   const [currency, setCurrency] = useState<'USD' | 'KGS'>('USD');
@@ -520,9 +525,12 @@ export default function App() {
         </div>
       </footer>
 
+      <PaymentResultBanner language={language} t={t} />
+
       <PedigreeModal
         horse={selectedHorse}
         currency={currency}
+        language={language}
         t={t}
         onClose={() => setSelectedHorse(null)}
         onSelectForViewing={(horseId) => handleBookViewing(horseId)}

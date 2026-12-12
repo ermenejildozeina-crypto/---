@@ -1,12 +1,14 @@
-import { X, ArrowUpRight, ShieldCheck } from 'lucide-react';
-import { useEffect } from 'react';
+import { X, ArrowUpRight, ShieldCheck, CreditCard } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { HorseRecord } from '../data/horses';
-import type { TranslationDictionary } from '../data/i18n';
+import type { Language, TranslationDictionary } from '../data/i18n';
+import { PAYMENT_TEXT, startCheckout } from '../data/payment';
 import { ResilientImage } from './ResilientImage';
 
 interface PedigreeModalProps {
   horse: HorseRecord | null;
   currency: 'USD' | 'KGS';
+  language: Language;
   t: TranslationDictionary;
   onClose: () => void;
   onSelectForViewing: (horseId: string) => void;
@@ -15,10 +17,32 @@ interface PedigreeModalProps {
 export function PedigreeModal({
   horse,
   currency,
+  language,
   t,
   onClose,
   onSelectForViewing,
 }: PedigreeModalProps) {
+  const [isPaying, setIsPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const pay = PAYMENT_TEXT[language];
+
+  useEffect(() => {
+    setIsPaying(false);
+    setPayError(null);
+  }, [horse]);
+
+  const handlePay = async () => {
+    if (!horse || isPaying) return;
+    setIsPaying(true);
+    setPayError(null);
+    try {
+      await startCheckout(horse.id, language);
+    } catch (err) {
+      setPayError(err instanceof Error && err.message === 'NOT_CONFIGURED' ? pay.errorNotConfigured : pay.errorGeneric);
+      setIsPaying(false);
+    }
+  };
+
   useEffect(() => {
     if (!horse) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -227,14 +251,32 @@ export function PedigreeModal({
               {formattedPrice}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onSelectForViewing(horse.id)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-[#F7F6F3] bg-[#181715] hover:bg-[#2F2C27] transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6D46]"
-          >
-            <span>{t.modal.bookCta}</span>
-            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handlePay()}
+              disabled={isPaying}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-[#181715] bg-[#F7F6F3] hover:bg-[#E5E2DC] border border-[#181715]/25 transition-colors duration-150 rounded-sm whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6D46]"
+            >
+              <CreditCard className="w-4 h-4" aria-hidden="true" />
+              <span>{isPaying ? pay.redirecting : pay.payCta}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectForViewing(horse.id)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-[#F7F6F3] bg-[#181715] hover:bg-[#2F2C27] transition-colors duration-150 rounded-sm whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6D46]"
+            >
+              <span>{t.modal.bookCta}</span>
+              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className="px-6 py-2.5 bg-[#EEECE7] border-t border-[#181715]/8 text-[11px] text-[#6B645A]">
+          {payError ? (
+            <span role="alert" className="text-[#9E4234]">{payError}</span>
+          ) : (
+            pay.testNote
+          )}
         </div>
       </div>
     </div>
